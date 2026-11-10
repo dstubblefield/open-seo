@@ -211,6 +211,11 @@ describe("runLighthousePhase", () => {
 async function runPhasesAfterCrawl(
   hasUnreadShells: boolean,
   configOverrides: { pathPrefix?: string } = {},
+  discovery: {
+    robotsText: string;
+    seededCount: number;
+    llmsTxtMissing?: boolean;
+  } = { robotsText: "", seededCount: 2 },
 ) {
   vi.mocked(runCrawlPhase).mockResolvedValue({
     pagesCrawled: 2,
@@ -236,8 +241,7 @@ async function runPhasesAfterCrawl(
       _config: unknown,
       callback: () => Promise<unknown>,
     ) => {
-      if (name === "discover-urls-v2")
-        return { robotsText: "", seededCount: 2 };
+      if (name === "discover-urls-v2") return discovery;
       return callback();
     },
   );
@@ -283,6 +287,24 @@ describe("after the crawl", () => {
       crawlCompleted: false,
     });
   });
+
+  it.each([
+    [{ robotsText: "", seededCount: 2, llmsTxtMissing: true }, 1],
+    // An instance replaying a discovery result from before the field existed.
+    [{ robotsText: "", seededCount: 2 }, 0],
+  ])(
+    "reports a missing llms.txt only when discovery says so: %j",
+    async (discovery, expected) => {
+      await runPhasesAfterCrawl(false, {}, discovery);
+
+      const inserted = vi
+        .mocked(AuditRepository.insertIssues)
+        .mock.calls.at(-1)?.[1];
+      expect(
+        inserted?.filter((issue) => issue.issueType === "missing-llms-txt"),
+      ).toHaveLength(expected);
+    },
+  );
 
   // The status is what every reader keys on: a refused audit has no results,
   // while a crawl refused part way still has the pages it read.
