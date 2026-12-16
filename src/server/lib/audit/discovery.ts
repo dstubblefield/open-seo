@@ -380,6 +380,7 @@ export async function discoverUrls(
   maxPages = 50,
   access?: CrawlerAccess | null,
   pathPrefix?: string,
+  excludePaths?: readonly string[],
 ): Promise<{
   urls: string[];
   robotsText: string | null;
@@ -387,8 +388,9 @@ export async function discoverUrls(
 }> {
   const waitForRateLimit = createRateLimitWait();
   const robotsText = await fetchRobotsTxtText(origin, access, waitForRateLimit);
-  const robots = parseRobotsTxt(origin, robotsText);
-  // A file the crawler may not fetch is neither requested nor reported.
+  const robots = parseRobotsTxt(origin, robotsText, excludePaths, pathPrefix);
+  // A file the crawler may not fetch, or one outside the audit's scope, is
+  // neither requested nor reported.
   const llmsTxtMissing =
     robots.isAllowed(`${origin}/llms.txt`) &&
     (await fetchLlmsTxtMissing(origin, access));

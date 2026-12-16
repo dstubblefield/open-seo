@@ -99,6 +99,34 @@ describe("discoverUrls", () => {
     );
   });
 
+  // The root llms.txt is outside a subfolder audit and behind an exclusion.
+  it.each<[string, string | undefined, string[] | undefined]>([
+    ["a subfolder audit", "/en", undefined],
+    ["an excluded path", undefined, ["/llms.txt"]],
+  ])(
+    "neither fetches nor reports llms.txt for %s",
+    async (_scope, pathPrefix, excludePaths) => {
+      const fetchMock = vi.fn((_url: string) =>
+        Promise.resolve(new Response("", { status: 404 })),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { llmsTxtMissing } = await discoverUrls(
+        "https://example.com",
+        10,
+        null,
+        pathPrefix,
+        excludePaths,
+      );
+
+      expect(llmsTxtMissing).toBe(false);
+      expect(fetchMock).not.toHaveBeenCalledWith(
+        "https://example.com/llms.txt",
+        expect.anything(),
+      );
+    },
+  );
+
   // Seeding the frontier is what sets a page's in-sitemap flag, so a URL
   // dropped here reports inSitemap: false once the crawl reaches it through a
   // link. Real sitemaps bury the homepage in the middle of the list

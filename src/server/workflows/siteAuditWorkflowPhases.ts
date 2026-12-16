@@ -112,7 +112,13 @@ async function runDiscoveryPhase(
   // code must re-run discovery — resuming from the old cached {sitemapUrls}
   // shape would leave the scratchpad empty and finalize a zero-page audit.
   return pgStep(step, "discover-urls-v2", DISCOVERY_STEP, async () => {
-    const result = await discoverUrls(origin, maxPages, access, pathPrefix);
+    const result = await discoverUrls(
+      origin,
+      maxPages,
+      access,
+      pathPrefix,
+      excludePaths,
+    );
     const robots = parseRobotsTxt(
       origin,
       result.robotsText,
