@@ -1,4 +1,3 @@
-/* oxlint-disable max-lines -- the audit phases share one workflow module */
 import type { WorkflowStep } from "cloudflare:workers";
 import type { BillingCustomerContext } from "@/server/billing/subscription";
 import { discoverUrls, parseRobotsTxt } from "@/server/lib/audit/discovery";

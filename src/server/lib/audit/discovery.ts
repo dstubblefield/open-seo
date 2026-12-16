@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the llms.txt probe shares the robots.txt fetch helpers */
 /**
  * robots.txt and sitemap.xml discovery for the site audit crawler.
  */
