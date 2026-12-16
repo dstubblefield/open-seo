@@ -86,7 +86,12 @@ export async function runAuditPhases(
     sitePlatform: params.config.sitePlatform,
   });
   await runLighthousePhase(step, params);
-  await finalizeAudit({ step, ...params, crawl });
+  await finalizeAudit({
+    step,
+    ...params,
+    crawl,
+    llmsTxtMissing: discovery.llmsTxtMissing,
+  });
 }
 
 async function runDiscoveryPhase(
@@ -107,7 +112,13 @@ async function runDiscoveryPhase(
   // code must re-run discovery — resuming from the old cached {sitemapUrls}
   // shape would leave the scratchpad empty and finalize a zero-page audit.
   return pgStep(step, "discover-urls-v2", DISCOVERY_STEP, async () => {
-    const result = await discoverUrls(origin, maxPages, access, pathPrefix);
+    const result = await discoverUrls(
+      origin,
+      maxPages,
+      access,
+      pathPrefix,
+      excludePaths,
+    );
     const robots = parseRobotsTxt(
       origin,
       result.robotsText,
@@ -153,7 +164,11 @@ async function runDiscoveryPhase(
       pagesTotal: Math.min(seededCount, maxPages),
       currentPhase: "crawling",
     });
-    return { robotsText: result.robotsText, seededCount };
+    return {
+      robotsText: result.robotsText,
+      seededCount,
+      llmsTxtMissing: result.llmsTxtMissing,
+    };
   });
 }
 
@@ -311,6 +326,8 @@ async function finalizeAudit(args: {
   startUrl: string;
   config: AuditConfig;
   crawl: CrawlPhaseResult;
+  /** Undefined for an instance that replays a pre-llms.txt discovery step. */
+  llmsTxtMissing?: boolean;
 }) {
   const {
     step,
@@ -321,6 +338,7 @@ async function finalizeAudit(args: {
     startUrl,
     config,
     crawl,
+    llmsTxtMissing,
   } = args;
 
   await pgStep(step, "multipage-checks", MULTIPAGE_CHECKS_STEP, async () => {
@@ -366,6 +384,13 @@ async function finalizeAudit(args: {
       issueCount: linkIssues.length,
     });
     issues.push(...linkIssues);
+    if (llmsTxtMissing) {
+      issues.push({
+        issueType: "missing-llms-txt",
+        pageId: null,
+        pageUrl: `${getOrigin(startUrl)}/llms.txt`,
+      });
+    }
     if (crawl.stopIssue) {
       issues.push({ ...crawl.stopIssue, pageId: null, pageUrl: startUrl });
     }

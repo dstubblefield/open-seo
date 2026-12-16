@@ -273,6 +273,14 @@ const DESCRIBE: Record<string, Describe> = {
     d.imagesMissingAlt != null
       ? `${num(d.imagesMissingAlt)} of ${num(d.imagesTotal)} images have no alt text`
       : null,
+  "images-missing-dimensions": (d) =>
+    d.imagesMissingDimensions != null
+      ? `${num(d.imagesMissingDimensions)} of ${num(d.imagesTotal)} images have no width and height`
+      : null,
+  "invalid-structured-data": (d) =>
+    d.invalidBlocks != null
+      ? `Unreadable JSON-LD blocks: ${num(d.invalidBlocks)}`
+      : null,
   "multiple-h1": (d) =>
     d.h1Count != null ? `${num(d.h1Count)} H1 headings` : null,
   "deep-page": (d) =>

@@ -1,3 +1,4 @@
+/* oxlint-disable max-lines -- the llms.txt probe shares the robots.txt fetch helpers */
 /**
  * robots.txt and sitemap.xml discovery for the site audit crawler.
  */
@@ -70,6 +71,24 @@ async function fetchRobotsTxtText(
   } catch (error) {
     console.warn("Failed to fetch robots.txt:", error);
     return null;
+  }
+}
+
+/** True only on a clear 404/410; timeouts, blocks and 5xx say nothing. */
+async function fetchLlmsTxtMissing(
+  origin: string,
+  access: CrawlerAccess | null | undefined,
+): Promise<boolean> {
+  try {
+    const fetched = await fetchFollowingRedirects(
+      `${origin}/llms.txt`,
+      10_000,
+      access,
+    );
+    await fetched?.response.body?.cancel();
+    return fetched?.response.status === 404 || fetched?.response.status === 410;
+  } catch {
+    return false;
   }
 }
 
@@ -361,10 +380,20 @@ export async function discoverUrls(
   maxPages = 50,
   access?: CrawlerAccess | null,
   pathPrefix?: string,
-): Promise<{ urls: string[]; robotsText: string | null }> {
+  excludePaths?: readonly string[],
+): Promise<{
+  urls: string[];
+  robotsText: string | null;
+  llmsTxtMissing: boolean;
+}> {
   const waitForRateLimit = createRateLimitWait();
   const robotsText = await fetchRobotsTxtText(origin, access, waitForRateLimit);
-  const robots = parseRobotsTxt(origin, robotsText);
+  const robots = parseRobotsTxt(origin, robotsText, excludePaths, pathPrefix);
+  // A file the crawler may not fetch, or one outside the audit's scope, is
+  // neither requested nor reported.
+  const llmsTxtMissing =
+    robots.isAllowed(`${origin}/llms.txt`) &&
+    (await fetchLlmsTxtMissing(origin, access));
 
   const maxDiscoveredUrls = Math.min(Math.max(maxPages * 20, 500), 50_000);
   const allUrls = new Set<string>();
@@ -484,5 +513,6 @@ export async function discoverUrls(
   return {
     urls: Array.from(allUrls),
     robotsText,
+    llmsTxtMissing,
   };
 }
