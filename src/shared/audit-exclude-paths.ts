@@ -65,16 +65,18 @@ export function findExcludingPath(
   try {
     const parsed = new URL(url);
     // A link may write %c3%a9 or %C3%A9 for the same character: compare escapes in one case, the case encodeNonAscii writes.
-    target = (parsed.pathname + parsed.search).replace(
-      /%[0-9a-f]{2}/gi,
-      (escape) => escape.toUpperCase(),
-    );
+    target = upperEscapes(parsed.pathname + parsed.search);
   } catch {
     return undefined;
   }
   return patterns.find((pattern) =>
-    matchesPattern(encodeNonAscii(pattern), target),
+    matchesPattern(upperEscapes(encodeNonAscii(pattern)), target),
   );
+}
+
+// The pattern and the URL may each write a percent escape in either case.
+function upperEscapes(text: string): string {
+  return text.replace(/%[0-9a-f]{2}/gi, (escape) => escape.toUpperCase());
 }
 
 // URL percent-encodes non-ASCII characters in the path and query as UTF-8, so
