@@ -112,13 +112,13 @@ async function createActiveHostedOrganization(
   userId: string,
   createOrganization: HostedOrganizationCreator,
 ): Promise<ActiveHostedOrganization> {
-  // Password mode has no open sign-up: only the first account, the
-  // administrator, gets an organization of its own. Everyone else belongs
-  // through an invitation, so without a membership (a removed teammate) they
-  // have no access at all.
+  // Password mode has no open sign-up: an organization is founded only on a
+  // fresh installation, by its administrator. Once one exists, everyone else
+  // belongs through an invitation, so without a membership (a removed
+  // teammate, or a later create-user account) they have no access at all.
   if (
     getAuthMode(await getOptionalEnvValue("AUTH_MODE")) === "password" &&
-    (await AuthRepository.getFirstUserId()) !== userId
+    (await AuthRepository.hasAnyOrganization())
   )
     throw new AppError(
       "FORBIDDEN",

@@ -64,7 +64,11 @@ export function findExcludingPath(
   let target: string;
   try {
     const parsed = new URL(url);
-    target = parsed.pathname + parsed.search;
+    // A link may write %c3%a9 or %C3%A9 for the same character: compare escapes in one case, the case encodeNonAscii writes.
+    target = (parsed.pathname + parsed.search).replace(
+      /%[0-9a-f]{2}/gi,
+      (escape) => escape.toUpperCase(),
+    );
   } catch {
     return undefined;
   }

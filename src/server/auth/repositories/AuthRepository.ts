@@ -308,6 +308,14 @@ async function getFirstUserId() {
   return first?.id;
 }
 
+// Whether any organization exists yet: a fresh installation has none.
+async function hasAnyOrganization() {
+  const first = await db.query.organization.findFirst({
+    columns: { id: true },
+  });
+  return first !== undefined;
+}
+
 async function getLastActiveOrganizationId(userId: string) {
   const record = await db.query.user.findFirst({
     columns: { lastActiveOrganizationId: true },
@@ -458,6 +466,7 @@ export const AuthRepository = {
   getOrganizationOwner,
   hasPendingInvitationForEmail,
   getFirstUserId,
+  hasAnyOrganization,
   isAnalyticsOptedOut,
   saveSignupCampaign,
 } as const;

@@ -349,6 +349,7 @@ describe("parseRobotsTxt", () => {
     // URL percent-encodes the path, so the pattern is compared encoded too.
     expect(allowed("/café/menu")).toBe(false);
     expect(allowed("/caf%C3%A9/menu")).toBe(false);
+    expect(allowed("/caf%c3%a9/menu")).toBe(false);
     // The crawl treats www and the bare domain as one site.
     expect(isAllowed("https://www.example.com/blog/post")).toBe(false);
   });
