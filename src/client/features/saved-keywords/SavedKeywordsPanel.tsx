@@ -85,7 +85,15 @@ export function SavedKeywordsPanel(props: Props) {
     return () => resize.disconnect();
   }, []);
 
-  const { hasData, loadError, total, shown, rows } = props;
+  const { hasData, loadError, total, shown, rows, onPage } = props;
+  const pageCount = Math.max(1, Math.ceil(shown / props.pageSize));
+  // Deleting every keyword on the last page leaves the URL's page past the
+  // end: show the new last page and move the URL there.
+  const page = Math.min(props.page, pageCount);
+  const pastEnd = hasData && !props.fetching && props.page > pageCount;
+  useEffect(() => {
+    if (pastEnd) onPage(pageCount);
+  }, [pastEnd, pageCount, onPage]);
   const loading = !hasData && !loadError;
   const filtered =
     props.selectedTagIds.length > 0 || activeGroups(props.filters).length > 0;
@@ -126,9 +134,8 @@ export function SavedKeywordsPanel(props: Props) {
   }
 
   const range = {
-    start: (props.page - 1) * props.pageSize + 1,
-    end: Math.min(props.page * props.pageSize, shown),
-    pageCount: Math.max(1, Math.ceil(shown / props.pageSize)),
+    start: (page - 1) * props.pageSize + 1,
+    end: Math.min(page * props.pageSize, shown),
   };
 
   return (
@@ -233,7 +240,7 @@ export function SavedKeywordsPanel(props: Props) {
               />
               <footer className="o-res-foot">
                 <span className="o-tnum">
-                  {range.pageCount > 1
+                  {pageCount > 1
                     ? `${fmtInt(range.start)}–${fmtInt(range.end)} of ${fmtInt(shown)} keywords`
                     : `${fmtInt(shown)} ${shown === 1 ? "keyword" : "keywords"}`}
                 </span>
@@ -257,8 +264,8 @@ export function SavedKeywordsPanel(props: Props) {
                     </>
                   ) : null}
                   <Pager
-                    page={props.page}
-                    pageCount={range.pageCount}
+                    page={page}
+                    pageCount={pageCount}
                     onPage={(next) => {
                       toPanelTop(panelRef.current);
                       props.onPage(next);
