@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
+import util from "node:util";
 import chalk from "chalk";
 
 const cmd = chalk.cyan;
@@ -38,11 +39,9 @@ if (!existsSync(envFile)) {
     `then set ${em("DATAFORSEO_API_KEY")} (or ${em("TREG_API_TOKEN")}).`,
   );
 }
-const env = {};
-for (const line of readFileSync(envFile, "utf8").split("\n")) {
-  const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
-  if (match) env[match[1]] = match[2].replace(/^(["'])(.*)\1$/, "$2");
-}
+// Node's own dotenv parser, which handles `export`, quotes and inline comments
+// as the deploy does.
+const env = util.parseEnv(readFileSync(envFile, "utf8"));
 if (!env.DATAFORSEO_API_KEY?.trim() && !env.TREG_API_TOKEN?.trim()) {
   fail(
     `Neither ${em("DATAFORSEO_API_KEY")} nor ${em("TREG_API_TOKEN")} is set in ${envFile} — see docs/DATAFORSEO_API_KEY.md for how to get one.`,
