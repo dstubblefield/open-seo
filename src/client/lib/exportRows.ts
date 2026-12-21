@@ -57,9 +57,10 @@ export async function exportRows(args: {
       "application/json",
     );
   } else {
-    // "Excel" is the same CSV with an .xls extension, which Excel opens.
+    // "Excel" is the same CSV with an .xls extension, which Excel opens. The
+    // byte-order mark makes Excel read it as UTF-8, not the system code page.
     downloadFile(
-      buildCsv(headers, rows),
+      `\uFEFF${buildCsv(headers, rows)}`,
       `${filename}.${format === "excel" ? "xls" : "csv"}`,
       "text/csv",
     );
