@@ -1,5 +1,6 @@
 import { getAuthMode } from "@/lib/auth-mode";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
+import { hasAnyOrganization } from "@/server/auth/repositories/hasAnyOrganization";
 import { AppError } from "@/server/lib/errors";
 import { getOptionalEnvValue } from "@/server/lib/runtime-env";
 import { markDubReferredOrganization } from "@/server/referrals/dub";
@@ -118,7 +119,7 @@ async function createActiveHostedOrganization(
   // teammate, or a later create-user account) they have no access at all.
   if (
     getAuthMode(await getOptionalEnvValue("AUTH_MODE")) === "password" &&
-    (await AuthRepository.hasAnyOrganization())
+    (await hasAnyOrganization())
   )
     throw new AppError(
       "FORBIDDEN",

@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/server/auth/repositories/AuthRepository", () => ({
   AuthRepository: mocks,
 }));
+// Password mode's fresh-installation check reads the database directly; these
+// tests run in hosted mode, where it is never asked.
+vi.mock("@/server/auth/repositories/hasAnyOrganization", () => ({
+  hasAnyOrganization: vi.fn(),
+}));
 
 // Referral and ad pin repair is fire-and-forget KV bookkeeping; mocking them
 // keeps `cloudflare:workers` out of this module graph.
