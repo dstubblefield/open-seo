@@ -8,6 +8,7 @@ const {
   workflow,
   prepareWebsiteTracking,
   startWebsiteTrackingRun,
+  isHostedServerAuthMode,
 } = vi.hoisted(() => ({
   getTracker: vi.fn(),
   listCompetitors: vi.fn(),
@@ -16,6 +17,7 @@ const {
   workflow: { get: vi.fn(), create: vi.fn() },
   prepareWebsiteTracking: vi.fn(),
   startWebsiteTrackingRun: vi.fn(),
+  isHostedServerAuthMode: vi.fn(),
 }));
 
 vi.mock("cloudflare:workers", () => ({
@@ -23,12 +25,30 @@ vi.mock("cloudflare:workers", () => ({
 }));
 
 vi.mock("@/db/runBatch", () => ({ runBatch: vi.fn() }));
-vi.mock("@/server/billing/subscription", () => ({
-  checkUsageCreditsDepleted: vi.fn(),
-}));
-vi.mock("@/server/lib/runtime-env", () => ({
-  isHostedServerAuthMode: async () => false,
-}));
+// Hosted: one credit in the organization, which a hold takes until released.
+vi.mock("@/server/billing/subscription", () => {
+  let held = false;
+  return {
+    checkUsageCreditsDepleted: async () => ({
+      depleted: false,
+      monthlyRemaining: 1,
+      topupRemaining: 0,
+    }),
+    getUsageCreditsRemaining: async () => ({
+      monthlyRemaining: held ? 0 : 1,
+      topupRemaining: 0,
+    }),
+    holdTaskCredits: async () => {
+      if (held) return null;
+      held = true;
+      return { lockId: "task" };
+    },
+    releaseTaskCredits: async () => {
+      held = false;
+    },
+  };
+});
+vi.mock("@/server/lib/runtime-env", () => ({ isHostedServerAuthMode }));
 vi.mock("../repositories/aiVisibilityConfigurationRepository", () => ({
   writeConfiguration: vi.fn(),
   writeResearchKeywords: vi.fn(),
@@ -74,27 +94,32 @@ import {
 import { customer } from "./aiVisibilityTestFixtures";
 
 const topic = (name: string) => ({ name, prompts: [] });
+const websiteResearch = {
+  name: "OpenSEO",
+  domain: "openseo.so",
+  overview: "SEO tools.",
+  competitors: [
+    {
+      name: "Ahrefs",
+      domain: "ahrefs.com",
+      notes: "SEO suite.",
+      sourceUrl: "https://ahrefs.com/",
+    },
+  ],
+  suggestedTopics: ["rank tracker", "seo tool"].map(topic),
+  suggestedKeywords: [],
+};
+
+beforeEach(() => {
+  isHostedServerAuthMode.mockResolvedValue(false);
+});
 
 describe("runAiResearchSetup", () => {
   beforeEach(() => {
     listResearchKeywords.mockResolvedValue([]);
     listCompetitors.mockResolvedValue([]);
     prepareWebsiteTracking.mockResolvedValue(null);
-    research.mockResolvedValue({
-      name: "OpenSEO",
-      domain: "openseo.so",
-      overview: "SEO tools.",
-      competitors: [
-        {
-          name: "Ahrefs",
-          domain: "ahrefs.com",
-          notes: "SEO suite.",
-          sourceUrl: "https://ahrefs.com/",
-        },
-      ],
-      suggestedTopics: ["rank tracker", "seo tool"].map(topic),
-      suggestedKeywords: [],
-    });
+    research.mockResolvedValue(websiteResearch);
   });
 
   it("does nothing when a tracker was created meanwhile", async () => {
@@ -138,6 +163,27 @@ describe("runAiResearchSetup", () => {
       runSeededTracking: true,
     });
     expect(startWebsiteTrackingRun).toHaveBeenCalledWith("project", customer);
+  });
+
+  // Starts all read the same balance, so the paid research itself is admitted.
+  it("runs one hosted setup at a time on the same credits", async () => {
+    isHostedServerAuthMode.mockResolvedValue(true);
+    research.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return websiteResearch;
+    });
+    const setup = () => runAiResearchSetup({ projectId: "project" }, customer);
+
+    const results = await Promise.allSettled([setup(), setup(), setup()]);
+
+    expect(research).toHaveBeenCalledOnce();
+    const refused = { code: "INSUFFICIENT_CREDITS" };
+    expect(results.filter((r) => r.status === "rejected")).toMatchObject([
+      { reason: refused },
+      { reason: refused },
+    ]);
+    // The hold is released when the setup ends.
+    await expect(setup()).resolves.toMatchObject({ review: websiteResearch });
   });
 
   it("returns website research for competitor review when competitors are missing", async () => {

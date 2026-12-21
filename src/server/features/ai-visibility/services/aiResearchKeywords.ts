@@ -5,6 +5,7 @@ import {
   checkUsageCreditsDepleted,
   type BillingCustomerContext,
 } from "@/server/billing/subscription";
+import { withResearchAdmission } from "@/server/billing/researchSpend";
 import { ProjectContextRepository } from "@/server/features/project-context/repositories/ProjectContextRepository";
 import { ProjectRepository } from "@/server/features/projects/repositories/ProjectRepository";
 import { setProjectWebsite } from "@/server/features/projects/services/projects";
@@ -127,9 +128,9 @@ export async function startAiResearchSetup(
 ) {
   const setup = await getAiResearchSetup(input.projectId);
   const starts = setup.status === "none" || setup.status === "failed";
-  // Any user with > 0 shared usage credits can start and complete this task.
-  // Once admitted, never recheck or reserve credits during research: finish
-  // all model calls and searches, then bill actual spend, allowing a negative balance.
+  // An early, friendly refusal only. The workflow admits the paid research
+  // itself (runAiResearchSetup), so starts that all read the same balance
+  // cannot all spend it.
   if (
     starts &&
     (await isHostedServerAuthMode()) &&
@@ -209,11 +210,18 @@ export async function runAiResearchSetup(
   ]);
   // Website setup may have created a tracker since this run started.
   if (tracker) return { review: null };
-  const review = await researchWebsite(
-    project.domain,
-    project,
-    { ...customer, projectId: input.projectId },
-    { promptSavedTopics: true },
+  const domain = project.domain;
+  const researchCustomer = { ...customer, projectId: input.projectId };
+  // Any positive balance admits the research, which then finishes and bills
+  // its actual spend; the admission hold keeps concurrent setups from all
+  // starting on the same credits.
+  const review = await withResearchAdmission(
+    researchCustomer,
+    "You need usage credits to set up AI visibility.",
+    () =>
+      researchWebsite(domain, project, researchCustomer, {
+        promptSavedTopics: true,
+      }),
   );
   // Only newly researched basics/competitors need review. Existing context
   // stays authoritative; a topics-only result can be saved directly.
