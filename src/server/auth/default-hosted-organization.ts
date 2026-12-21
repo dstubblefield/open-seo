@@ -118,7 +118,7 @@ async function createActiveHostedOrganization(
   // have no access at all.
   if (
     getAuthMode(await getOptionalEnvValue("AUTH_MODE")) === "password" &&
-    !(await AuthRepository.isFirstUser(userId))
+    (await AuthRepository.getFirstUserId()) !== userId
   )
     throw new AppError(
       "FORBIDDEN",

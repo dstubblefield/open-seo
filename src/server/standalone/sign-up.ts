@@ -11,7 +11,7 @@ const signUpBodySchema = z.object({ email: z.string() });
 // invitation, which joins the inviter's organization. Everything else comes
 // from the operator command (src/server/standalone/admin.ts).
 export async function isFirstAccountOpen(): Promise<boolean> {
-  return !(await AuthRepository.hasAnyUser());
+  return (await AuthRepository.getFirstUserId()) === undefined;
 }
 
 export async function isStandaloneSignUpOpen(

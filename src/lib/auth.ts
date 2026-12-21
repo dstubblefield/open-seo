@@ -459,16 +459,19 @@ function createAuth() {
               throw new APIError("UNAUTHORIZED");
             }
             await assertNotScheduledForDeletion(session.userId);
-            const resolved = await resolveSignInHostedOrganization(
-              session.userId,
-              (body) => auth.api.createOrganization({ body }),
-            ).catch((error: unknown) => {
+            let resolved;
+            try {
+              resolved = await resolveSignInHostedOrganization(
+                session.userId,
+                (body) => auth.api.createOrganization({ body }),
+              );
+            } catch (error) {
               // Password mode refuses a user with no organization: say why.
               const refusal = asAppError(error);
               if (refusal?.code === "FORBIDDEN")
                 throw new APIError("FORBIDDEN", { message: refusal.message });
               throw error;
-            });
+            }
 
             return {
               data: {
