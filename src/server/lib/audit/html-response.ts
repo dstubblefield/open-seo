@@ -32,7 +32,9 @@ export async function readTextUpTo(
       parts.push(decoder.decode(chunk, { stream: true }));
 
       if (bytesRead >= maxBytes) {
-        await reader.cancel();
+        // Not awaited: on a cloned body Node settles the cancel only once the
+        // other branch is read or cancelled too, which the caller does later.
+        reader.cancel().catch(() => {});
         break;
       }
     }

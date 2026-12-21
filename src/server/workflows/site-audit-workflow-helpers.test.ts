@@ -11,8 +11,10 @@ vi.mock("@/server/lib/runtime-env", () => ({
 }));
 
 const PAGE_URL = "https://example.com/page";
+// Longer than the 80 bytes a 429's log line reads, so that read stops early
+// and cancels its clone of the body.
 const PAGE_HTML =
-  "<html><head><title>A page</title></head><body><h1>A page</h1></body></html>";
+  "<html><head><title>A page</title></head><body><h1>A page</h1><p>Text.</p></body></html>";
 
 /**
  * Answer each fetch with the next reply, repeating the last one. Every call
