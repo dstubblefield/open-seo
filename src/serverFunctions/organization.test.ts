@@ -4,7 +4,10 @@ import { sendHostedInvitationEmail } from "@/server/email/loops";
 import { getAuth } from "@/lib/auth";
 import { ensureUserMiddleware } from "@/middleware/ensureUser";
 import { resolveHostedContext } from "@/middleware/ensure-user/hosted";
-import { sendTeamInvitation, switchToProjectOrganization } from "./organization";
+import {
+  sendTeamInvitation,
+  switchToProjectOrganization,
+} from "./organization";
 
 vi.mock("cloudflare:workers", () => ({
   env: {
