@@ -68,5 +68,20 @@ export function findExcludingPath(
   } catch {
     return undefined;
   }
-  return patterns.find((pattern) => matchesPattern(pattern, target));
+  return patterns.find((pattern) =>
+    matchesPattern(encodeNonAscii(pattern), target),
+  );
+}
+
+// URL percent-encodes non-ASCII characters in the path and query as UTF-8, so
+// /café/ must be compared as /caf%C3%A9/. TextEncoder, unlike
+// encodeURIComponent, turns a lone surrogate into U+FFFD the way URL does
+// instead of throwing.
+function encodeNonAscii(pattern: string): string {
+  return pattern.replace(/[^\x20-\x7E]+/gu, (run) =>
+    Array.from(
+      new TextEncoder().encode(run),
+      (byte) => `%${byte.toString(16).toUpperCase().padStart(2, "0")}`,
+    ).join(""),
+  );
 }

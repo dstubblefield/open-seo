@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lte, max, ne } from "drizzle-orm";
+import { and, asc, eq, isNull, lte, max, ne } from "drizzle-orm";
 import type { InferInsertModel } from "drizzle-orm";
 import { db } from "@/db";
 import {
@@ -257,12 +257,9 @@ async function getConfigSummaries(projectId: string) {
       maxStartedAt: max(rankCheckRuns.startedAt).as("maxStartedAt"),
     })
     .from(rankCheckRuns)
-    .where(
-      inArray(
-        rankCheckRuns.configId,
-        configs.map((c) => c.id),
-      ),
-    )
+    // By project, not a list of config ids: D1 binds at most 100 parameters
+    // and a project can have up to MAX_CONFIGS_PER_PROJECT trackers.
+    .where(eq(rankCheckRuns.projectId, projectId))
     .groupBy(rankCheckRuns.configId)
     .as("latestStarted");
 
