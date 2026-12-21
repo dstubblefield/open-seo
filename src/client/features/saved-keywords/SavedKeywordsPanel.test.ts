@@ -9,12 +9,13 @@ import { EMPTY_SAVED_KEYWORDS_FILTERS } from "./savedKeywordsFilterTypes";
 
 vi.mock("@/serverFunctions/currency", () => ({ getCurrency: vi.fn() }));
 
+const noop = () => {};
+
 describe("SavedKeywordsPanel", () => {
   it("shows the last page when the URL's page is past the end", () => {
     // 120 keywords, 50 a page: deleting all of page 3 leaves 100.
     const client = new QueryClient();
     client.setQueryData(["currency"], { currency: Currency.Usd, perUsd: 1 });
-    const noop = () => {};
     const html = renderToStaticMarkup(
       createElement(
         QueryClientProvider,
