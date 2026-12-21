@@ -4,7 +4,7 @@ import { sendHostedInvitationEmail } from "@/server/email/loops";
 import { getAuth } from "@/lib/auth";
 import { ensureUserMiddleware } from "@/middleware/ensureUser";
 import { resolveHostedContext } from "@/middleware/ensure-user/hosted";
-import { sendTeamInvitation } from "./organization";
+import { sendTeamInvitation, switchToProjectOrganization } from "./organization";
 
 vi.mock("cloudflare:workers", () => ({
   env: {
@@ -78,8 +78,11 @@ vi.mock("@tanstack/react-start", async (importOriginal) => ({
     },
     handler:
       (handler: (args: { data: unknown; context: unknown }) => unknown) =>
-      async ({ data }: { data: unknown }) =>
-        handler({ data, context: await resolveHostedContext(headers) }),
+      async ({ data }: { data: unknown }) => {
+        // The app runs the global middleware before every handler.
+        await globalMiddleware(data);
+        return handler({ data, context: await resolveHostedContext(headers) });
+      },
   }),
 }));
 
@@ -100,7 +103,7 @@ async function signUp(name: string) {
   });
 }
 
-async function openProject(projectId: string) {
+async function globalMiddleware(data: unknown) {
   // Start types global middleware before a function's validator, so the
   // project input is only available at runtime.
   const middleware: Start.AnyFunctionMiddleware = ensureUserMiddleware;
@@ -109,7 +112,7 @@ async function openProject(projectId: string) {
     throw new Error("Missing project middleware");
   const next = vi.fn();
   await server({
-    data: { projectId },
+    data,
     next,
     context: {},
     method: "GET",
@@ -120,6 +123,8 @@ async function openProject(projectId: string) {
   const result: unknown = next.mock.calls[0][0];
   return result;
 }
+
+const openProject = (projectId: string) => globalMiddleware({ projectId });
 
 async function team(name: string) {
   await signUp(name);
@@ -170,4 +175,36 @@ it("invalidates the admin link even if saving the replacement projects fails", a
   await expect(accept(invitationId)).rejects.toMatchObject({
     body: { code: "INVITATION_NOT_FOUND" },
   });
+});
+
+it("opens a link to a project in the user's other organization", async () => {
+  const { organizationId, invitationId } = await team("linked");
+  await fixture.client.execute({
+    sql: "INSERT INTO projects (id,organization_id,name) VALUES ('shared',?,'Shared')",
+    args: [organizationId],
+  });
+  await signUp("linked-recipient");
+  const own = await resolveHostedContext(headers);
+  await accept(invitationId);
+  // Back in their own organization when the link arrives; the refreshed
+  // cookie cache replaces the stale one.
+  const switched = await auth.api.setActiveOrganization({
+    headers,
+    body: { organizationId: own.organizationId },
+    returnHeaders: true,
+  });
+  const cookies = new Map(
+    [
+      ...(headers.get("cookie") ?? "").split("; "),
+      ...switched.headers.getSetCookie().map((c) => c.split(";")[0]),
+    ].map((c) => [c.split("=")[0], c]),
+  );
+  headers = new Headers({ cookie: [...cookies.values()].join("; ") });
+  expect(await resolveHostedContext(headers)).toMatchObject({
+    organizationId: own.organizationId,
+  });
+
+  await expect(
+    switchToProjectOrganization({ data: { targetProjectId: "shared" } }),
+  ).resolves.toEqual({ organizationId });
 });
