@@ -18,13 +18,9 @@ import {
 import { executeInBatches } from "@/db/runBatch";
 import { AuditScheduleQueries } from "./auditScheduleQueries";
 import { insertIssues } from "./auditIssueWrites";
+import { insertCrawledBatch } from "./auditPageWrites";
 import { deterministicAuditRowId } from "@/server/lib/audit/ids";
-import type { DetectedIssue } from "@/server/lib/audit/issues/page-reporters";
-import type {
-  AuditConfig,
-  CrawledPageResult,
-  LighthouseResult,
-} from "@/server/lib/audit/types";
+import type { AuditConfig, LighthouseResult } from "@/server/lib/audit/types";
 import type { PageFetchClass } from "@/shared/audit-fetch-class";
 
 async function createAudit(data: {
@@ -169,64 +165,6 @@ async function getAuditForWorkflow(
       eq(audits.workflowInstanceId, workflowInstanceId),
     ),
   });
-}
-
-/**
- * Persist one crawled sub-batch (pages + per-page issues). Called inside the
- * crawl-chunk Workflow step so results land in the app DB incrementally
- * instead of accumulating in memory until finalize. Link edges go to the
- * audit's scratchpad DO, not here.
- *
- * Idempotent on step retry: callers assign deterministic page ids
- * (deterministicAuditRowId) and issue ids are derived from stable content.
- * Page rows upsert (a retried fetch may legitimately differ — last attempt
- * wins); issues are insert-or-ignore.
- */
-async function insertCrawledBatch(
-  auditId: string,
-  pages: CrawledPageResult[],
-  issues: DetectedIssue[],
-) {
-  await executeInBatches(pages, (tx, page) => {
-    const dataColumns = {
-      url: page.url,
-      statusCode: page.statusCode,
-      redirectUrl: page.redirectUrl,
-      title: page.title,
-      metaDescription: page.metaDescription,
-      canonicalUrl: page.canonicalUrl,
-      robotsMeta: page.robotsMeta,
-      xRobotsTag: page.xRobotsTag,
-      headerCanonicalUrl: page.headerCanonicalUrl,
-      ogTitle: page.ogTitle,
-      ogDescription: page.ogDescription,
-      ogImage: page.ogImage,
-      h1Count: page.h1Count,
-      h2Count: page.h2Count,
-      h3Count: page.h3Count,
-      h4Count: page.h4Count,
-      h5Count: page.h5Count,
-      h6Count: page.h6Count,
-      wordCount: page.wordCount,
-      contentHash: page.contentHash,
-      imagesTotal: page.imagesTotal,
-      imagesMissingAlt: page.imagesMissingAlt,
-      internalLinkCount: page.links.filter((l) => l.isInternal).length,
-      externalLinkCount: page.links.filter((l) => !l.isInternal).length,
-      hasStructuredData: page.hasStructuredData,
-      isIndexable: page.isIndexable,
-      fetchClass: page.fetchClass,
-      crawlDepth: page.crawlDepth,
-      inSitemap: page.inSitemap,
-      responseTimeMs: page.responseTimeMs,
-    };
-    return tx
-      .insert(auditPages)
-      .values({ id: page.id, auditId, ...dataColumns })
-      .onConflictDoUpdate({ target: auditPages.id, set: dataColumns });
-  });
-
-  await insertIssues(auditId, issues);
 }
 
 async function insertLighthouseResults(
