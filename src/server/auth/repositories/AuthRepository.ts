@@ -300,8 +300,19 @@ async function hasPendingInvitationForEmail(email: string) {
   return pending !== undefined;
 }
 
-async function hasAnyUser() {
-  const [first] = await db.select({ id: authUser.id }).from(authUser).limit(1);
+// The installation's first account, which password mode makes the
+// administrator; none on a fresh installation.
+async function getFirstUserId() {
+  const order = [asc(authUser.createdAt), asc(authUser.id)];
+  const first = await db.query.user.findFirst({ orderBy: order });
+  return first?.id;
+}
+
+// Whether any organization exists yet: a fresh installation has none.
+async function hasAnyOrganization() {
+  const first = await db.query.organization.findFirst({
+    columns: { id: true },
+  });
   return first !== undefined;
 }
 
@@ -454,7 +465,8 @@ export const AuthRepository = {
   getHostedUserNames,
   getOrganizationOwner,
   hasPendingInvitationForEmail,
-  hasAnyUser,
+  getFirstUserId,
+  hasAnyOrganization,
   isAnalyticsOptedOut,
   saveSignupCampaign,
 } as const;

@@ -98,8 +98,10 @@ async function crawl(origin: string): Promise<{
 
   const pages: CrawledPageResult[] = [];
   const links: CrawlLink[] = [];
-  // One per crawl, as the production crawl chunk does.
-  const throttle = createCrawlThrottle(Date.now() + 90_000);
+  // One per crawl, as the production crawl chunk does. Production resumes a
+  // paused crawl in the next chunk; this harness has one, so its deadline must
+  // outlast the always-429 fixture's 30 s and 60 s pauses.
+  const throttle = createCrawlThrottle(Date.now() + 5 * 60_000);
 
   const enqueue = (url: string, depth: number | null) => {
     const n = normalizeUrl(url);

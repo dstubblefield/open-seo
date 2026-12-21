@@ -45,7 +45,7 @@ printf '%s\n' "$password" | OPENSEO_URL=https://YOUR_WORKER_HOSTNAME pnpm selfho
 unset password
 ```
 
-A reset signs that user out everywhere. `pnpm selfhost:admin create-user you@example.com 'Your name'` creates an account the same way, for example to create the administrator's account from the terminal before anyone opens the URL. `OPENSEO_URL` can also live in `.env.selfhost`.
+A reset signs that user out everywhere. `pnpm selfhost:admin create-user you@example.com 'Your name'` creates an account the same way, for example to create the administrator's account from the terminal before anyone opens the URL. Once the administrator has signed in, any other account, including one made this way, needs an invitation from the team settings before it can sign in. `OPENSEO_URL` can also live in `.env.selfhost`.
 
 ### Switching from Cloudflare Access to password accounts
 

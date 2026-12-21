@@ -30,6 +30,7 @@ import {
 } from "@/lib/auth-redirect";
 import { z } from "zod";
 import { pageHead } from "@/client/lib/pageHead";
+import { searchTextParam } from "@/types/schemas/domain";
 
 const UTM_PARAMS = [
   "utm_source",
@@ -57,11 +58,12 @@ export const Route = createFileRoute("/_auth/sign-up")({
     domain: z.string().optional().catch(undefined),
     // An ad's campaign tags, which the marketing site's landing pages carry
     // onto the sign-up link. Passed on through the post-signup redirect so the
-    // server can save the campaign on the new account.
-    utm_source: z.string().optional().catch(undefined),
-    utm_medium: z.string().optional().catch(undefined),
-    utm_campaign: z.string().optional().catch(undefined),
-    utm_content: z.string().optional().catch(undefined),
+    // server can save the campaign on the new account. The router parses a
+    // numeric tag (a Google Ads campaign ID) as a number; keep it as text.
+    utm_source: searchTextParam,
+    utm_medium: searchTextParam,
+    utm_campaign: searchTextParam,
+    utm_content: searchTextParam,
     // The method a visitor already picked on the marketing site's ad landing
     // page, so they don't have to pick it again here.
     method: z.enum(["google", "email"]).optional().catch(undefined),

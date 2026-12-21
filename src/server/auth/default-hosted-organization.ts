@@ -1,4 +1,7 @@
+import { getAuthMode } from "@/lib/auth-mode";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
+import { AppError } from "@/server/lib/errors";
+import { getOptionalEnvValue } from "@/server/lib/runtime-env";
 import { markDubReferredOrganization } from "@/server/referrals/dub";
 import { markMetaSignupOrganization } from "@/server/referrals/meta";
 import { toHex } from "./org-slug";
@@ -109,6 +112,18 @@ async function createActiveHostedOrganization(
   userId: string,
   createOrganization: HostedOrganizationCreator,
 ): Promise<ActiveHostedOrganization> {
+  // Password mode has no open sign-up: an organization is founded only on a
+  // fresh installation, by its administrator. Once one exists, everyone else
+  // belongs through an invitation, so without a membership (a removed
+  // teammate, or a later create-user account) they have no access at all.
+  if (
+    getAuthMode(await getOptionalEnvValue("AUTH_MODE")) === "password" &&
+    (await AuthRepository.hasAnyOrganization())
+  )
+    throw new AppError(
+      "FORBIDDEN",
+      "You're not a member of any organization here. Ask an administrator for an invitation.",
+    );
   const hostedUser = await getHostedUser(userId);
   const organizationId = await createDefaultHostedOrganization(
     hostedUser,
@@ -162,7 +177,8 @@ export async function resolveActiveHostedOrganization(
 // exactly the inviter's org, not that plus an empty personal one. Returns
 // null in that window (the session carries no active org until they accept).
 // Abandoning the invite flow self-heals: the next app request goes through
-// resolveActiveHostedOrganization, which still creates a default organization.
+// resolveActiveHostedOrganization, which still creates a default organization
+// (except in password mode, see createActiveHostedOrganization).
 export async function resolveSignInHostedOrganization(
   userId: string,
   createOrganization: HostedOrganizationCreator,

@@ -38,7 +38,7 @@ describe("exportRows", () => {
     },
   );
 
-  it("downloads Excel as CSV with an .xls name and tracks the export", async () => {
+  it("downloads Excel as CSV with a UTF-8 BOM and an .xls name, and tracks the export", async () => {
     await exportRows({
       format: "excel",
       feature: "domain_overview",
@@ -48,7 +48,7 @@ describe("exportRows", () => {
     });
 
     expect(downloadFile).toHaveBeenCalledWith(
-      '"Keyword"\n"seo audit"',
+      '\uFEFF"Keyword"\n"seo audit"',
       "openseo.so-keywords.xls",
       "text/csv",
     );

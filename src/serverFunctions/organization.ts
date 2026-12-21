@@ -160,13 +160,15 @@ export const switchOrganization = createServerFn({ method: "POST" })
 // A link to a project in another of the user's organizations opens it in that
 // organization instead of bouncing to the active one's home page. Only when
 // the user can open the project there: a member's unpicked project would
-// otherwise reload into the same refusal.
+// otherwise reload into the same refusal. Deliberately not named `projectId`:
+// ensureUserMiddleware would check it against the active organization and 404
+// before this handler runs.
 export const switchToProjectOrganization = createServerFn({ method: "POST" })
   .middleware(requireAuthenticatedContext)
-  .validator(z.object({ projectId: z.string().min(1) }))
+  .validator(z.object({ targetProjectId: z.string().min(1) }))
   .handler(async ({ data, context }) => {
     const organizationId = await ProjectService.getProjectOrganizationId(
-      data.projectId,
+      data.targetProjectId,
     );
     const membership = organizationId
       ? await AuthRepository.getMembership(context.userId, organizationId)
@@ -175,7 +177,7 @@ export const switchToProjectOrganization = createServerFn({ method: "POST" })
       organizationId && membership
         ? await ProjectService.getAccessibleProject(
             { organizationId, userId: context.userId, role: membership.role },
-            data.projectId,
+            data.targetProjectId,
           )
         : null;
     if (!organizationId || !project) throw new AppError("NOT_FOUND");
