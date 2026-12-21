@@ -27,6 +27,7 @@ import {
 } from "@/lib/auth-turnstile";
 import { resolveSignInHostedOrganization } from "@/server/auth/default-hosted-organization";
 import { onInvitationAccepted } from "@/server/auth/invited-member";
+import { asAppError } from "@/server/lib/errors";
 import { AuthRepository } from "@/server/auth/repositories/AuthRepository";
 import { initializeOrganizationBilling } from "@/server/billing/billing-account";
 import { GoogleAccountService } from "@/server/features/google/GoogleAccountService";
@@ -461,7 +462,13 @@ function createAuth() {
             const resolved = await resolveSignInHostedOrganization(
               session.userId,
               (body) => auth.api.createOrganization({ body }),
-            );
+            ).catch((error: unknown) => {
+              // Password mode refuses a user with no organization: say why.
+              const refusal = asAppError(error);
+              if (refusal?.code === "FORBIDDEN")
+                throw new APIError("FORBIDDEN", { message: refusal.message });
+              throw error;
+            });
 
             return {
               data: {

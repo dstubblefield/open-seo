@@ -305,6 +305,16 @@ async function hasAnyUser() {
   return first !== undefined;
 }
 
+// The installation's first account, which password mode makes the administrator.
+async function isFirstUser(userId: string) {
+  const [first] = await db
+    .select({ id: authUser.id })
+    .from(authUser)
+    .orderBy(asc(authUser.createdAt), asc(authUser.id))
+    .limit(1);
+  return first?.id === userId;
+}
+
 async function getLastActiveOrganizationId(userId: string) {
   const record = await db.query.user.findFirst({
     columns: { lastActiveOrganizationId: true },
@@ -455,6 +465,7 @@ export const AuthRepository = {
   getOrganizationOwner,
   hasPendingInvitationForEmail,
   hasAnyUser,
+  isFirstUser,
   isAnalyticsOptedOut,
   saveSignupCampaign,
 } as const;
